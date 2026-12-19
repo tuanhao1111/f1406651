@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trie tutorial 字典樹教學</title>
+<meta name="claude:search" content="Bilingual English and Traditional Chinese tutorial website on the trie (prefix tree) data structure. Readers step through animated insert, search, starts-with and delete on a trie drawn like a transit map, try autocomplete and longest-prefix routing, read Python code, compare with hash tables and take a short quiz. Yellow, black and red signage look.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
+<style>
+/* Transit signage: yellow field, black tracks, red terminal stations */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16150f);--ink:light-dark(#15140f,#f6f2e2);--soft:light-dark(#5a5749,#b9b39c);--line:light-dark(#d9d5c4,#3d3a2c);--panel:light-dark(#f5f3ea,#211f16);--red:light-dark(#c8102e,#ff6b78);--field:#ffcf1f;--k:#15140f;--r:#c8102e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Overpass,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+html{scroll-padding-top:64px}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:800;text-wrap:balance}h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:21px}
+p{margin:0 0 .7em;max-width:66ch}.zh{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.band{padding:clamp(36px,5vw,72px) max(16px,calc((100vw - 1200px)/2))}.band>h2{margin-bottom:26px}
+pre,.scroll{overflow-x:auto}pre,code{font-family:"Overpass Mono",ui-monospace,monospace}
+button,input{font:inherit;min-height:44px;border-radius:6px}button{cursor:pointer;font-weight:600;border:2px solid currentColor;background:none;color:inherit;padding:6px 14px}
+:focus-visible{outline:3px solid #2463eb;outline-offset:2px}a{color:inherit;text-underline-offset:3px}
+body[data-lang=both] h2 .zh{display:block;font-size:.72em;margin-top:6px}
+body[data-lang=en] .zh,body[data-lang=zh] .en{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-lang="both">
+
+<style>
+header{background:var(--k);color:#fff;padding:0 max(16px,calc((100vw - 1200px)/2));display:flex;gap:20px;align-items:center}
+header nav{display:flex;gap:20px;flex:1;white-space:nowrap}header nav a{flex:none;padding:14px 0;text-decoration:none;font-weight:600;font-size:15px}header nav a:hover{text-decoration:underline}
+#lang{display:flex;flex:none}#lang button{border:0;min-height:44px;padding:4px 9px;font-size:15px;border-radius:0}#lang [aria-pressed=true]{background:var(--field);color:var(--k)}
+@media(min-width:900px){header{position:sticky;top:0;z-index:5}}@media(max-width:600px){header{flex-wrap:wrap;gap:0;padding-bottom:6px}header nav{flex-basis:100%}}
+.hero{background:var(--field);color:var(--k);padding-block:28px 34px}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px 40px;align-items:end;margin-bottom:18px}.intro p{margin:0 0 .3em}
+@media(max-width:760px){.intro{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ctl input{width:150px;border:2px solid var(--k);background:#fff;color:var(--k);padding:6px 12px;font-weight:600}
+.ctl label{font-weight:600}.ctl .go{background:var(--k);color:#fff;border-color:var(--k)}button:disabled{opacity:.4;cursor:default}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:24px;margin-top:12px}@media(max-width:940px){.stage{grid-template-columns:minmax(0,1fr)}}
+.map svg{display:block;margin:auto}.say{border-top:3px solid var(--k);padding-top:12px}.say p{margin:0 0 .35em;font-weight:600}.say .cap{min-height:118px}
+.code{margin:8px 0;font-size:14px;line-height:1.7;white-space:pre}.code span{display:block;padding:0 8px}.code .on{background:var(--k);color:var(--field)}
+.words{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}.words button{min-height:44px;padding:2px 12px;border-radius:22px;background:#fff6;border-width:2px}
+.facts{font-size:15px;margin-top:8px}
+svg text{font-family:Overpass,"Noto Sans TC",sans-serif;font-weight:800;text-anchor:middle;dominant-baseline:central}
+</style>
+<header><nav class="scroll" aria-label="Sections"><a href="#play"><span class="en">Animation</span> <span class="zh">動畫</span></a><a href="#definition"><span class="en">Definition</span> <span class="zh">定義</span></a><a href="#functions"><span class="en">Functions</span> <span class="zh">功能</span></a><a href="#example"><span class="en">Example</span> <span class="zh">範例</span></a><a href="#uses"><span class="en">Uses</span> <span class="zh">應用</span></a><a href="#compare"><span class="en">Compare</span> <span class="zh">比較</span></a><a href="#code">Python</a><a href="#quiz"><span class="en">Quiz</span> <span class="zh">測驗</span></a><a href="#references"><span class="en">References</span> <span class="zh">參考</span></a></nav>
+<div id="lang" role="group" aria-label="Language 語言"><button data-l="both" aria-pressed="true">EN+中</button><button data-l="en" aria-pressed="false">EN</button><button data-l="zh" aria-pressed="false">中文</button></div></header>
+
+<main>
+<section class="band hero" id="play">
+<div class="intro"><div><h1>Trie (prefix tree)<br><span class="zh" style="display:inline">字典樹（前綴樹）</span></h1><p style="margin-top:12px;font-weight:600">HUA TUAN HAO – f1406651</p></div>
+<div><p class="en">Words that start the same share one track. Each station is a letter; a red station marks the end of a word.</p><p class="zh">開頭相同的單字共用同一條路線。每一站是一個字母，紅色的站代表單字在此結束。</p></div></div>
+<div class="ctl"><label for="word"><span class="en">Word</span> <span class="zh">單字</span></label><input id="word" value="care" maxlength="8" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button data-op="insert">Insert 插入</button><button data-op="search">Search 搜尋</button><button data-op="prefix">Starts with 前綴</button><button data-op="delete">Delete 刪除</button>
+<button id="undo">Undo 復原</button><button id="reset">Reset 重設</button></div>
+<div class="stage"><div><div class="map scroll" id="map" tabindex="0" role="img" aria-label="Trie diagram 字典樹圖"></div>
+<div class="words" id="words"></div><div class="facts" id="facts"></div></div>
+<div class="say" id="player"><div class="cap" aria-live="polite"></div><pre class="code"></pre>
+<div class="ctl"><button class="go" data-p="play">Play 播放</button><button data-p="prev" aria-label="Previous step 上一步">◀</button><button data-p="next" aria-label="Next step 下一步">▶</button><label for="speed" style="font-size:15px">Speed 速度</label><input id="speed" type="range" min="1" max="5" value="3" style="width:60px;padding:0;border:0;background:none;accent-color:#15140f"></div></div></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 48px}@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.rules{list-style:none;padding:0;margin:0;border-top:3px solid var(--ink)}.rules li{padding:14px 0;border-bottom:1px solid var(--line)}.rules p{margin:.25em 0 0}.zh{color:var(--soft)}.hero .zh,header .zh,h1 .zh,h2 .zh,h3 .zh,.keep .zh{color:inherit}
+</style>
+<section class="band" id="definition"><h2><span class="en">Definition</span> <span class="zh">定義</span></h2>
+<div class="two"><div><p class="en">A trie is a tree that stores a set of strings character by character. A key is not kept inside one node. It is spelled out by the path from the root to a marked node.</p>
+<p class="zh">字典樹是一種逐字元儲存字串集合的樹。鍵值並不存放在單一節點中，而是由根節點到標記節點的路徑拼出來。</p>
+<p class="en">The name comes from re<b>trie</b>val. René de la Briandais described the idea in 1959, and Edward Fredkin coined the name in 1960. People say “tree” or “try”.</p>
+<p class="zh">名稱取自 re<b>trie</b>val（檢索）。René de la Briandais 於 1959 年提出此概念，Edward Fredkin 於 1960 年為其命名。發音可為「tree」或「try」。</p></div>
+<ul class="rules"><li><h3><span class="en">The root is empty</span> <span class="zh">根節點為空</span></h3><p class="en">It stands for the empty string, the start of every word.</p><p class="zh">它代表空字串，是所有單字的起點。</p></li>
+<li><h3><code>children</code></h3><p class="en">Each node maps a character to its next node. Siblings never repeat a character.</p><p class="zh">每個節點把字元對應到下一個節點，同層的兄弟節點字元不會重複。</p></li>
+<li><h3><code>is_end</code></h3><p class="en">A flag that says a word finishes here. Without it, <b>car</b> and the prefix <b>ca</b> would look the same.</p><p class="zh">表示單字在此結束的旗標。沒有它，就無法區分單字 <b>car</b> 與前綴 <b>ca</b>。</p></li></ul></div></section>
+
+<style>
+#functions{background:var(--panel)}.ops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px}@media(max-width:760px){.ops{grid-template-columns:minmax(0,1fr)}}
+.ops article{border-top:3px solid var(--ink);padding-top:14px}.ops header,.ops .hd{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:8px}.big{font-size:24px;font-weight:800;color:var(--red);white-space:nowrap}
+</style>
+<section class="band" id="functions"><h2><span class="en">Functions</span> <span class="zh">功能</span></h2>
+<p class="en">L is the length of the word or prefix. The number of stored words does not appear in the first four costs.</p><p class="zh" style="margin-bottom:26px">L 為單字或前綴的長度。前四項操作的成本都與已儲存的單字數量無關。</p>
+<div class="ops" id="ops"></div></section>
+
+<style>
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.row b{font-size:20px}.tiles{display:flex;gap:4px}.row span:last-child{white-space:nowrap}.tiles i{font-style:normal;font-weight:800;width:clamp(30px,8vw,38px);height:clamp(30px,8vw,38px);border-radius:50%;display:grid;place-items:center;border:3px solid var(--ink)}.tiles .new{background:var(--field);color:var(--k);border-color:var(--k)}.row span:last-child{text-align:right}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:26px}.sum b{display:block;font-size:clamp(40px,7vw,68px);line-height:1;font-weight:800}.sum .hit{color:var(--red)}.sum p{margin:.3em 0 0;line-height:1.4}
+</style>
+<section class="band" id="example"><h2><span class="en">Worked example: six words, nine letter nodes</span> <span class="zh">範例：六個單字，九個字母節點</span></h2>
+<p class="en">Insert the words in order. A yellow letter needs a new node; a plain letter reuses one that is already there.</p><p class="zh">依序插入單字。黃色字母需要新增節點；無底色字母則重用既有節點。</p>
+<div id="work"></div><div class="sum" id="sum"></div></section>
+
+<style>
+#uses{background:var(--field);color:var(--k)}#uses .zh{color:#4a4120}#uses h2 .zh,#uses h3 .zh{color:inherit}
+.demo{border-top:3px solid var(--k);padding:18px 0 34px}.demo input{border:2px solid var(--k);background:#fff;color:var(--k);padding:6px 12px;font-weight:600;width:min(100%,320px)}
+#sug{list-style:none;padding:0;margin:12px 0 0;font-size:20px;min-height:200px}#sug li{padding:5px 0;border-bottom:1px solid #15140f40}#sug b{color:var(--r)}
+.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 40px;border-top:3px solid var(--k);padding-top:20px}@media(max-width:820px){.list{grid-template-columns:minmax(0,1fr)}}.list h3{margin-bottom:8px}
+#uses .stage{margin-top:8px}#ip .cap{min-height:140px}
+</style>
+<section class="band" id="uses"><h2><span class="en">Main uses</span> <span class="zh">主要應用</span></h2>
+<div class="demo two"><div><h3><span class="en">Autocomplete</span> <span class="zh">自動完成</span></h3><br><p class="en">Walk to the node of the typed prefix, then collect every word below it. Children are visited in letter order, so results come out sorted.</p><p class="zh">先走到輸入前綴所在的節點，再收集其下所有單字。依字母順序走訪子節點，結果自然排好序。</p><p class="en" style="font-size:15px">Sample list of 40 computing words.</p><p class="zh" style="font-size:15px">範例詞庫：40 個資訊相關單字。</p></div>
+<div><label for="ac"><b>Type a prefix 輸入前綴</b></label><br><input id="ac" value="pro" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false"><ul id="sug" aria-live="polite"></ul></div></div>
+<div class="demo" id="ip"><h3><span class="en">IP routing: longest prefix match</span> <span class="zh">IP 路由：最長前綴匹配</span></h3><br>
+<p class="en">A router stores address prefixes as bits. It follows the destination address down the trie and remembers the last route it passed. The longest match wins. Addresses here are shortened to 8 bits.</p><p class="zh">路由器以位元形式儲存位址前綴。它沿著目的位址往下走，並記住最後經過的路由，最長的匹配勝出。此處位址簡化為 8 位元。</p>
+<div class="ctl" id="addr"></div>
+<div class="stage"><div class="map scroll" id="ipmap" tabindex="0" role="img" aria-label="Binary trie of routes 路由二元字典樹"></div><div class="say"><div class="cap" aria-live="polite"></div><div class="ctl"><button class="go" data-p="play">Play 播放</button><button data-p="prev" aria-label="Previous step 上一步">◀</button><button data-p="next" aria-label="Next step 下一步">▶</button></div></div></div></div>
+<div class="list"><div><h3><span class="en">Spell checking</span> <span class="zh">拼字檢查</span></h3><p class="en">A failed search shows the exact letter where the word leaves the dictionary, so suggestions can start from there.</p><p class="zh">搜尋失敗時，可得知單字從哪個字母開始偏離詞典，並由該處產生建議。</p></div>
+<div><h3><span class="en">Word games</span> <span class="zh">文字遊戲</span></h3><p class="en">A Boggle solver drops a path as soon as its letters are not a prefix of any word.</p><p class="zh">Boggle 解題程式一旦發現字母不是任何單字的前綴，就立即放棄該路徑。</p></div>
+<div><h3><span class="en">Multi-pattern search</span> <span class="zh">多字串比對</span></h3><p class="en">Aho–Corasick adds failure links to a trie and finds many keywords in one pass over the text.</p><p class="zh">Aho–Corasick 在字典樹上加入失敗指標，只掃描文字一次即可找出多個關鍵字。</p></div></div></section>
+
+<style>
+table{border-collapse:collapse;width:100%;margin-bottom:34px}th,td{text-align:left;padding:12px 14px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}thead th{border-bottom:3px solid var(--ink)}td:nth-child(2){font-weight:800}
+@media(max-width:700px){thead{display:none}tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}th,td{display:block;border:0;padding:2px 0}td::before{content:attr(data-l)": ";font-weight:400;color:var(--soft)}}
+.radix{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-weight:800;margin:10px 0}.radix i{font-style:normal;border:3px solid var(--ink);border-radius:22px;padding:4px 14px}.radix .e{background:var(--r);color:#fff;border-color:var(--r)}
+</style>
+<section class="band" id="compare"><h2><span class="en">When to choose a trie</span> <span class="zh">何時選擇字典樹</span></h2>
+<table><thead><tr><th></th><th>Trie 字典樹</th><th>Hash table 雜湊表</th><th>Balanced BST 平衡二元搜尋樹</th></tr></thead><tbody id="cmp"></tbody></table>
+<p style="font-size:15px" class="en">n = stored words, L = word length, K = characters visited below the prefix. Hash table times are averages.</p><p style="font-size:15px;margin-bottom:30px" class="zh">n = 單字數，L = 單字長度，K = 前綴之下走訪的字元數。雜湊表時間為平均值。</p>
+<div class="two"><div><h3><span class="en">Good fit</span> <span class="zh">適合</span></h3><br><p class="en">You need prefixes, sorted output or longest match, and many keys share their beginnings.</p><p class="zh">需要前綴查詢、排序輸出或最長匹配，而且許多鍵值開頭相同。</p></div>
+<div><h3><span class="en">Poor fit</span> <span class="zh">不適合</span></h3><br><p class="en">You only ask “is this exact word here?” A hash table usually uses less memory, because every trie node carries its own links.</p><p class="zh">只需查詢「這個單字是否存在」。此時雜湊表通常較省記憶體，因為字典樹每個節點都要儲存自己的連結。</p></div></div>
+<br><h3><span class="en">Saving space: the radix tree</span> <span class="zh">節省空間：基數樹</span></h3>
+<div class="radix"><i>t</i>→<i>r</i>→<i>a</i>→<i>i</i>→<i class="e">n</i><span><span class="en">becomes</span> <span class="zh">壓縮為</span></span><i class="e">train</i></div>
+<p class="en">A radix tree merges each chain of single children into one edge. PATRICIA (1968) is the classic version.</p><p class="zh">基數樹把只有單一子節點的連續路徑合併成一條邊。經典版本是 1968 年的 PATRICIA。</p></section>
+
+<style>
+#code{background:#15140f;color:#f6f2e2}#code .zh{color:#c9c3ab}#code h2 .zh{color:inherit}#code pre{font-size:14.5px;line-height:1.65;margin:0;padding:18px 0;border-top:3px solid var(--field);border-bottom:1px solid #4a4632}#code .hd{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:12px;margin-bottom:18px}#copy{background:var(--field);color:#15140f;border-color:var(--field)}
+</style>
+<section class="band" id="code"><div class="hd"><h2><span class="en">Python code</span> <span class="zh">程式碼</span></h2><button id="copy">Copy 複製</button></div>
+<pre id="src" tabindex="0">class TrieNode:
+    def __init__(self):
+        self.children = {}      # character -&gt; TrieNode  字元對應子節點
+        self.is_end = False     # does a word end here?  單字是否在此結束
+
+
+class Trie:
+    def __init__(self):
+        self.root = TrieNode()
+
+    def _walk(self, text):
+        """Follow text from the root; None if the path breaks.  沿路徑前進"""
+        node = self.root
+        for ch in text:
+            if ch not in node.children:
+                return None
+            node = node.children[ch]
+        return node
+
+    def insert(self, word):                     # 插入 O(L)
+        node = self.root
+        for ch in word:
+            if ch not in node.children:
+                node.children[ch] = TrieNode()
+            node = node.children[ch]
+        node.is_end = True
+
+    def search(self, word):                     # 搜尋 O(L)
+        node = self._walk(word)
+        return node is not None and node.is_end
+
+    def starts_with(self, prefix):              # 前綴查詢 O(L)
+        return self._walk(prefix) is not None
+
+    def words_with(self, prefix):               # 自動完成 O(L + K)
+        found = []
+
+        def collect(node, text):
+            if node.is_end:
+                found.append(text)
+            for ch in sorted(node.children):
+                collect(node.children[ch], text + ch)
+
+        start = self._walk(prefix)
+        if start is not None:
+            collect(start, prefix)
+        return found
+
+    def delete(self, word):                     # 刪除 O(L)
+        path, node = [], self.root
+        for ch in word:
+            if ch not in node.children:
+                return False
+            path.append((node, ch))
+            node = node.children[ch]
+        if not node.is_end:
+            return False
+        node.is_end = False
+        for parent, ch in reversed(path):       # remove unused nodes  移除無用節點
+            child = parent.children[ch]
+            if child.is_end or child.children:
+                break
+            del parent.children[ch]
+        return True
+
+
+if __name__ == "__main__":
+    trie = Trie()
+    for w in ["car", "card", "care", "cat", "do", "dog"]:
+        trie.insert(w)
+
+    print(trie.search("car"))        # True
+    print(trie.search("ca"))         # False
+    print(trie.starts_with("ca"))    # True
+    print(trie.words_with("car"))    # ['car', 'card', 'care']
+    print(trie.delete("card"))       # True
+    print(trie.words_with("car"))    # ['car', 'care']
+</pre></section>
+
+<style>
+.q{border-top:3px solid var(--ink);padding:18px 0 10px}.q p{font-weight:600}.q .ctl button{text-align:left}.q .ok{background:var(--k);color:var(--field);border-color:var(--field)}.q .no{background:var(--r);color:#fff;border-color:var(--r)}.q .why{margin-top:10px;font-weight:400;min-height:0}
+#references{background:var(--panel)}#references ol{padding-left:1.3em;max-width:900px;margin:0}#references li{margin-bottom:12px}#references a{overflow-wrap:anywhere}
+</style>
+<section class="band" id="quiz"><h2><span class="en">Check yourself</span> <span class="zh">自我測驗</span></h2><div class="two" id="qs"></div></section>
+
+<section class="band" id="references"><h2><span class="en">References</span> <span class="zh">參考資料</span></h2><ol>
+<li>de la Briandais, R. (1959). File searching using variable length keys. <i>Proceedings of the Western Joint Computer Conference</i>, 295–298.</li>
+<li>Fredkin, E. (1960). Trie memory. <i>Communications of the ACM</i>, 3(9), 490–499. <a href="https://doi.org/10.1145/367390.367400">doi.org/10.1145/367390.367400</a></li>
+<li>Morrison, D. R. (1968). PATRICIA: Practical algorithm to retrieve information coded in alphanumeric. <i>Journal of the ACM</i>, 15(4), 514–534. <a href="https://doi.org/10.1145/321479.321481">doi.org/10.1145/321479.321481</a></li>
+<li>Aho, A. V., &amp; Corasick, M. J. (1975). Efficient string matching: An aid to bibliographic search. <i>Communications of the ACM</i>, 18(6), 333–340. <a href="https://doi.org/10.1145/360825.360855">doi.org/10.1145/360825.360855</a></li>
+<li>The Linux Kernel documentation. LC-trie implementation notes. <a href="https://docs.kernel.org/networking/fib_trie.html">docs.kernel.org/networking/fib_trie.html</a></li>
+<li>Wikipedia. Trie. <a href="https://en.wikipedia.org/wiki/Trie">en.wikipedia.org/wiki/Trie</a></li></ol></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const bi=(en,zh)=>`<p class="en">${en}</p><p class="zh">${zh}</p>`, calm=matchMedia('(prefers-reduced-motion:reduce)');
+
+/* ---- Trie model: nodes = {id:{id,ch,end,par,kids:{}}} ---- */
+let uid=1;
+const blank=()=>({0:{id:0,ch:'',end:false,par:null,kids:{}}}), clone=t=>JSON.parse(JSON.stringify(t));
+function put(t,w,tag){let n=t[0];for(const c of w){if(!(c in n.kids)){const id=uid++;t[id]={id,ch:c,end:false,par:n.id,kids:{}};n.kids[c]=id}n=t[n.kids[c]]}n.end=true;if(tag)n.tag=tag;return t}
+function list(t,id=0,pre='',out=[]){const n=t[id];if(n.end)out.push(pre);for(const c of Object.keys(n.kids).sort())list(t,n.kids[c],pre+c,out);return out}
+function under(t,id,out=[]){out.push(id);for(const k of Object.values(t[id].kids))under(t,k,out);return out}
+
+const CODE={
+insert:['node = root','for ch in word:','    if ch not in node.children:','        node.children[ch] = TrieNode()','    node = node.children[ch]','node.is_end = True'],
+search:['node = root','for ch in word:','    if ch not in node.children:','        return False','    node = node.children[ch]','return node.is_end'],
+prefix:['node = root','for ch in prefix:','    if ch not in node.children:','        return False','    node = node.children[ch]','return True'],
+delete:['path = walk(word)','if not found: return False','node.is_end = False','for parent, ch in reversed(path):','    child = parent.children[ch]','    if child.is_end or child.children:','        break','    del parent.children[ch]']};
+
+/* Build the list of animation frames for one operation */
+function run(op,t0,w){
+ const t=clone(t0),F=[],path=[0];let n=t[0];
+ const f=(line,en,zh,x={})=>F.push({t:clone(t),path:[...path],cur:n.id,line,cap:bi(en,zh),...x}), W=`<b>${w}</b>`;
+ f(0,`Start at the empty root. Word: ${W}.`,`從空的根節點開始。單字：${W}。`);
+ for(const c of w){const C=`<b>${c}</b>`;
+  if(!(c in n.kids)){
+   if(op==='insert'){const id=uid++;t[id]={id,ch:c,end:false,par:n.id,kids:{}};n.kids[c]=id;n=t[id];path.push(id);f(3,`No track for ${C} yet, so build a new node.`,`還沒有 ${C} 的路線，因此新增一個節點。`);continue}
+   if(op==='delete')f(1,`There is no child ${C}, so ${W} is not stored. Nothing to delete.`,`沒有子節點 ${C}，所以 ${W} 不存在，無需刪除。`,{bad:1});
+   else f(3,`There is no child ${C}. The path breaks, so the answer is <b>False</b>.`,`沒有子節點 ${C}，路徑中斷，答案為 <b>False</b>。`,{bad:1});
+   return{F,t:t0}}
+  n=t[n.kids[c]];path.push(n.id);f(op==='delete'?0:4,`${C} exists. Move down to it.`,`${C} 已存在，往下移動。`)}
+ if(op==='insert'){const had=n.end;n.end=true;had?f(5,`${W} was already stored. The trie does not change.`,`${W} 先前已儲存，字典樹不變。`):f(5,`Mark this node as a word end. ${W} is now stored.`,`把此節點標記為單字結尾，${W} 已儲存。`)}
+ if(op==='search')n.end?f(5,`The last node is red, a word end. The answer is <b>True</b>.`,`最後的節點是紅色（單字結尾），答案為 <b>True</b>。`):f(5,`All letters match, but no word ends here. ${W} is only a prefix, so the answer is <b>False</b>.`,`所有字母都吻合，但沒有單字在此結束。${W} 只是前綴，答案為 <b>False</b>。`,{bad:1});
+ if(op==='prefix'){const l=list(t,n.id,w);f(5,`The whole prefix matched: <b>True</b>. Words below: ${l.join(', ')}.`,`前綴完全吻合：<b>True</b>。其下的單字：${l.join('、')}。`,{glow:under(t,n.id)})}
+ if(op==='delete'){
+  if(!n.end){f(1,`The path exists, but ${W} is not marked as a word. Nothing to delete.`,`路徑存在，但 ${W} 並未標記為單字，無需刪除。`,{bad:1});return{F,t:t0}}
+  n.end=false;f(2,`Remove the word-end mark from the last node.`,`取消最後節點的單字結尾標記。`);
+  while(n.par!==null){const C=`<b>${n.ch}</b>`;
+   if(n.end||Object.keys(n.kids).length){f(6,`${C} is still needed by another word. Stop here.`,`其他單字仍需要 ${C}，到此停止。`);break}
+   const p=t[n.par];delete p.kids[n.ch];delete t[n.id];path.pop();n=p;f(7,`${C} has no children and ends no word. Remove it.`,`${C} 沒有子節點，也不是單字結尾，將其移除。`)}
+  if(n.par===null)f(3,`Back at the root. ${W} is deleted.`,`回到根節點，${W} 已刪除。`)}
+ return{F,t}}
+
+/* ---- Drawing: positions are tweened so nodes slide when the tree changes ---- */
+function Board(box,gap,row){
+ let pos={},raf=0,last;
+ const lay=t=>{const P={};let x=0,deep=0;const go=(id,d)=>{deep=Math.max(deep,d);const k=Object.keys(t[id].kids).sort().map(c=>go(t[id].kids[c],d+1));const X=k.length?(k[0]+k[k.length-1])/2:(x+=gap)-gap;P[id]=[X,d*row];return X};go(0,0);return{P,w:x,h:deep*row}};
+ function paint(fr,P,w,h){const t=fr.t,on=new Set(fr.path),glow=new Set(fr.glow||[]),W=Math.max(w+60,box.clientWidth||300),ox=(W-w)/2+gap/2,X=i=>P[i][0]+ox,Y=i=>P[i][1]+34;let a='',b='',c='';
+  for(const n of Object.values(t)){const x=X(n.id),y=Y(n.id);
+   if(n.par!==null){const hot=on.has(n.id)||glow.has(n.id),u=X(n.par),v=Y(n.par),m=(v+y)/2,d=`M${u} ${v}C${u} ${m} ${x} ${m} ${x} ${y}`;hot?b+=`<path d="${d}" fill="none" stroke="#15140f" stroke-width="13"/>`:a+=`<path d="${d}" fill="none" stroke="#15140f" stroke-width="4"/>`}
+   const cur=n.id===fr.cur,r=n.id?19:13;
+   c+=(cur?`<circle cx="${x}" cy="${y}" r="${r+9}" fill="#fff" stroke="${fr.bad?'#c8102e':'#15140f'}" stroke-width="5"/>`:'')+`<circle cx="${x}" cy="${y}" r="${r}" fill="${n.end?'#c8102e':n.id?'#fff':'#15140f'}" stroke="#15140f" stroke-width="4"/>`+(n.id?`<text x="${x}" y="${y+1}" font-size="19" fill="${n.end?'#fff':'#15140f'}">${esc(n.ch)}</text>`:'')+(n.tag?`<text x="${x+(cur?34:27)}" y="${y}" font-size="15" style="text-anchor:start" fill="#15140f">${esc(n.tag)}</text>`:'')}
+  box.innerHTML=`<svg width="${W}" height="${h+70}" viewBox="0 0 ${W} ${h+70}" aria-hidden="true">${a}${b}${c}</svg>`}
+ function show(fr,jump){last=fr;cancelAnimationFrame(raf);const{P,w,h}=lay(fr.t),from={};for(const i in P)from[i]=pos[i]||pos[fr.t[i].par]||P[i];
+  const done=()=>{pos=P;paint(fr,P,w,h);const s=box.scrollWidth-box.clientWidth;if(s>0){const W=Math.max(w+60,box.clientWidth);box.scrollLeft=P[fr.cur][0]+(W-w)/2+gap/2-box.clientWidth/2}};
+  if(jump||calm.matches)return done();const t0=performance.now();
+  const tick=now=>{const k=Math.min(1,(now-t0)/320),e=1-(1-k)**3,Q={};for(const i in P)Q[i]=[0,1].map(j=>from[i][j]+(P[i][j]-from[i][j])*e);pos=Q;k<1?(paint(fr,Q,w,h),raf=requestAnimationFrame(tick)):done()};raf=requestAnimationFrame(tick)}
+ const ro=new ResizeObserver(()=>last&&show(last,true));ro.observe(box);return show}
+
+/* ---- Step player shared by both animations ---- */
+function Player(root,show,delay){
+ let F=[],i=0,tm=0,code=[];const cap=root.querySelector('.cap'),pre=root.querySelector('.code'),b=n=>root.querySelector(`[data-p=${n}]`);
+ const draw=j=>{const f=F[i];show(f,j);cap.innerHTML=`<p style="font-weight:400">Step 步驟 ${i+1} / ${F.length}</p>`+f.cap;if(pre)pre.innerHTML=code.map((l,k)=>`<span class="${k===f.line?'on':''}">${esc(l)}</span>`).join('');b('prev').disabled=!i;b('next').disabled=i===F.length-1;b('play').textContent=tm?'Pause 暫停':i===F.length-1?'Replay 重播':'Play 播放'};
+ const stop=()=>{clearTimeout(tm);tm=0},beat=()=>{tm=setTimeout(()=>{i++;if(i<F.length-1)beat();else tm=0;draw()},delay())};
+ const play=()=>{stop();if(i===F.length-1)i=0;if(F.length>1)beat();draw()};
+ b('play').onclick=()=>{if(tm){stop();draw()}else play()};b('prev').onclick=()=>{stop();i=Math.max(0,i-1);draw()};b('next').onclick=()=>{stop();i=Math.min(F.length-1,i+1);draw()};
+ return{load(f,c,at=0,go=true){stop();F=f;code=c||[];i=at;go?play():draw(true)}}}
+
+/* ---- Main playground ---- */
+const START=['car','card','care','cat','do','dog'],make=ws=>ws.reduce((t,w)=>put(t,w),blank());
+let trie=make(START),past=[];
+const player=Player($('#player'),Board($('#map'),62,74),()=>2100-$('#speed').value*340);
+const clean=v=>v.toLowerCase().replace(/[^a-z]/g,'').slice(0,8);
+function info(){const l=list(trie),L=l.join('').length,N=Object.keys(trie).length-1;
+ $('#words').innerHTML=`<b>Words 單字</b>`+l.map(w=>`<button data-w="${w}">${w}</button>`).join('');
+ $('#facts').innerHTML=bi(`${l.length} words, ${L} letters, stored in ${N} letter nodes.`,`${l.length} 個單字、共 ${L} 個字母，只用 ${N} 個字母節點儲存。`);$('#undo').disabled=!past.length}
+const note=(en,zh)=>player.load([{t:trie,path:[0],cur:0,line:-1,cap:bi(en,zh)}],[],0,false);
+function act(op,w){w=clean(w);$('#word').value=w;
+ if(!w)return note('Type a word with letters a to z first.','請先輸入由 a 到 z 組成的單字。');
+ if(op==='insert'&&list(trie).length>=16&&!list(trie).includes(w))return note('This map holds 16 words. Delete one first.','此圖最多容納 16 個單字，請先刪除一個。');
+ const r=run(op,trie,w);if(r.t!==trie&&list(r.t).join()!==list(trie).join()){past.push(trie);trie=r.t}info();player.load(r.F,CODE[op])}
+document.querySelectorAll('#play [data-op]').forEach(b=>b.onclick=()=>act(b.dataset.op,$('#word').value));
+$('#word').onkeydown=e=>{if(e.key==='Enter')act('search',e.target.value)};
+$('#words').onclick=e=>{const w=e.target.dataset.w;if(w)$('#word').value=w};
+$('#undo').onclick=()=>{trie=past.pop();info();note('Last change undone.','已復原上一個變更。')};
+$('#reset').onclick=()=>{past.push(trie);trie=make(START);info();note('Back to the six starting words.','已恢復為最初的六個單字。')};
+
+/* ---- Function cards ---- */
+$('#ops').innerHTML=[
+['insert','insert(word)','插入','O(L)','Follow the letters, build any node that is missing, then mark the last node.','沿著字母前進，缺少的節點就新增，最後標記結尾節點。','cart','Insert cart'],
+['search','search(word)','搜尋','O(L)','Follow the letters. True only if the path exists and its last node is marked.','沿著字母前進。只有路徑存在且最後節點有標記時才為 True。','ca','Search ca'],
+['prefix','starts_with(prefix)','前綴查詢','O(L)','Same walk as search, but the last node does not need a mark.','走法與搜尋相同，但最後節點不需要標記。','car','Starts with car'],
+['delete','delete(word)','刪除','O(L)','Remove the mark, then walk back up and drop nodes no other word uses.','取消標記，再往回走，移除其他單字用不到的節點。','dog','Delete dog'],
+[0,'words_with(prefix)','自動完成','O(L + K)','Walk to the prefix, then visit everything below it. K is the number of characters visited.','走到前綴節點，再走訪其下所有節點。K 為走訪的字元數。'],
+[0,'memory','記憶體','O(total letters)','At worst one node per letter. Shared prefixes lower it.','最差情況為每個字母一個節點，共用前綴可減少用量。']
+].map(o=>`<article><div class="hd"><h3>${o[0]!==0||o[1]!=='memory'?`<code>${o[1]}</code>`:'<span class="en">Memory</span>'} <span class="zh">${o[2]}</span></h3><span class="big">${o[3]}</span></div>${bi(o[4],o[5])}${o[0]?`<button data-run="${o[0]}" data-w="${o[6]}">${o[7]} 看動畫</button>`:''}</article>`).join('');
+$('#ops').onclick=e=>{const d=e.target.dataset;if(!d.run)return;$('#play').scrollIntoView({behavior:calm.matches?'auto':'smooth'});act(d.run,d.w)};
+
+/* ---- Worked example, computed from the same insert ---- */
+{const t=blank();let a=0,b=0;$('#work').innerHTML=START.map(w=>{let n=t[0],s='',c=0;for(const ch of w){const fresh=!n||!(ch in n.kids);s+=`<i class="${fresh?'new':''}">${ch}</i>`;c+=fresh;n=fresh?null:t[n.kids[ch]]}put(t,w);a+=w.length;b+=c;return`<div class="row"><b>${w}</b><span class="tiles">${s}</span><span>+${c} <span class="en">new</span> <span class="zh">新增</span></span></div>`}).join('');
+$('#sum').innerHTML=[[a,'letters inserted','插入的字母'],[b,'letter nodes built','建立的字母節點',1],[a-b,'letters reused','重用的字母']].map(x=>`<div><b class="${x[3]?'hit':''}">${x[0]}</b>${bi(x[1],x[2])}</div>`).join('')}
+
+/* ---- Autocomplete ---- */
+const VOC='algorithm array arrow binary bit branch buffer byte cache class code compile compiler computer data database debug graph hash heap index input integer internet list loop memory network node pointer process processor program programmer protocol prototype queue stack string tree'.split(' ');
+const dict=make(VOC),ac=()=>{const p=$('#ac').value.toLowerCase().trim();let n=dict[0];for(const c of p)n=n&&Object.hasOwn(n.kids,c)?dict[n.kids[c]]:null;const r=n?list(dict,n.id,p):[];
+ $('#sug').innerHTML=r.length?r.slice(0,6).map(w=>`<li><b>${esc(p)}</b>${esc(w.slice(p.length))}</li>`).join('')+(r.length>6?`<li>+${r.length-6}</li>`:''):`<li>No word starts this way 沒有符合的單字</li>`};
+$('#ac').oninput=ac;
+
+/* ---- Longest prefix match ---- */
+const routes=blank();routes[0].end=true;routes[0].tag='Default';[['10','A'],['1011','B'],['110','C'],['0','D']].forEach(r=>put(routes,r[0],'Route '+r[1]));
+const ipPlay=Player($('#ip .say'),Board($('#ipmap'),124,70),()=>1100);
+function lpm(a){let n=routes[0],best=['default','*'],p='';const F=[],path=[0],f=(en,zh,x)=>F.push({t:routes,path:[...path],cur:n.id,cap:bi(en,zh),...x});
+ f(`Destination <b>${a}</b>. Best so far: the default route.`,`目的位址 <b>${a}</b>。目前最佳：預設路由。`);
+ for(const c of a){if(!(c in n.kids)){f(`No branch for bit ${c}. Send the packet by <b>${best[0]}</b>, prefix ${best[1]}.`,`沒有位元 ${c} 的分支。封包由 <b>${best[0]}</b>（前綴 ${best[1]}）送出。`);break}
+  n=routes[n.kids[c]];p+=c;path.push(n.id);if(n.end){best=[n.tag,p];f(`Bit ${c}. This is <b>${n.tag}</b>, a longer match. Remember it.`,`位元 ${c}。到達 <b>${n.tag}</b>，匹配更長，記住它。`)}else f(`Bit ${c}. No route here; keep <b>${best[0]}</b>.`,`位元 ${c}。此處沒有路由，保留 <b>${best[0]}</b>。`)}
+ return{F,best}}
+const ADDR=['10110010','10011100','11100001','01010101'],pick=(a,go)=>{$('#addr').innerHTML='<b>Destination 目的位址</b>'+ADDR.map(x=>`<button data-a="${x}" class="${x===a?'go':''}" aria-pressed="${x===a}">${x}</button>`).join('');const r=lpm(a);ipPlay.load(r.F,null,go?0:r.F.length-1,go)};
+$('#addr').onclick=e=>{if(e.target.dataset.a)pick(e.target.dataset.a,true)};
+
+/* ---- Comparison and quiz ---- */
+$('#cmp').innerHTML=[['Find a word','查詢單字','O(L)','O(L)','O(L log n)'],['List words with a prefix','列出前綴單字','O(L + K)','O(n · L)','O(L log n + K)'],['Sorted order','排序輸出','Built in 內建','Needs a sort 需另外排序','Built in 內建'],['Memory per key','每個鍵的記憶體','High 高','Lower 較低','Lower 較低']].map(r=>`<tr><th>${`<span class="en">${r[0]}</span> <span class="zh">${r[1]}</span>`}</th><td data-l="Trie">${r[2]}</td><td data-l="Hash table">${r[3]}</td><td data-l="Balanced BST">${r[4]}</td></tr>`).join('');
+const Q=[
+['A trie holds only <b>card</b>. What does search("car") return?','字典樹只存了 <b>card</b>，search("car") 回傳什麼？',['True','False'],1,'The path exists, but its last node is not marked as a word end.','路徑存在，但最後節點沒有單字結尾標記。'],
+['What decides the cost of a search?','搜尋成本由什麼決定？',['Number of words 單字數量','Length of the word 單字長度'],1,'One step per letter, however many words are stored.','每個字母走一步，與儲存多少單字無關。'],
+['Insert <b>tea</b> and <b>ten</b> into an empty trie. How many letter nodes?','在空的字典樹插入 <b>tea</b> 與 <b>ten</b>，共有幾個字母節點？',['4','5','6'],0,'t and e are shared; a and n are separate.','t 與 e 共用，a 與 n 各自獨立。'],
+['The trie holds <b>do</b> and <b>dog</b>. Delete <b>do</b>. Which nodes are removed?','字典樹有 <b>do</b> 與 <b>dog</b>，刪除 <b>do</b> 會移除哪些節點？',['None 沒有','o','d, o'],0,'Only the mark on o is cleared. dog still needs both nodes.','只取消 o 的標記，dog 仍需要這兩個節點。']];
+$('#qs').innerHTML=Q.map((q,i)=>`<div class="q" data-i="${i}">${bi(q[0],q[1])}<div class="ctl">${q[2].map((o,j)=>`<button data-j="${j}">${o}</button>`).join('')}</div><div class="why" aria-live="polite"></div></div>`).join('');
+$('#qs').onclick=e=>{const j=e.target.dataset.j;if(j==null)return;const d=e.target.closest('.q'),q=Q[d.dataset.i],ok=+j===q[3];d.querySelectorAll('button').forEach(b=>b.className='');e.target.className=ok?'ok':'no';d.querySelector('.why').innerHTML=ok?bi('Correct. '+q[4],'正確。'+q[5]):bi('Not quite. Try again.','不太對，再試一次。')};
+
+/* ---- Page controls ---- */
+$('#copy').onclick=async e=>{const b=e.target;try{await navigator.clipboard.writeText($('#src').textContent);b.textContent='Copied 已複製'}catch{getSelection().selectAllChildren($('#src'));b.textContent='Selected, press Ctrl+C 已選取'}setTimeout(()=>b.textContent='Copy 複製',2200)};
+const lang=l=>{document.body.dataset.lang=l;document.documentElement.lang=l==='zh'?'zh-Hant':'en';document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));try{localStorage.setItem('trie-lang',l)}catch{}};
+$('#lang').onclick=e=>{if(e.target.dataset.l)lang(e.target.dataset.l)};
+try{const l=localStorage.getItem('trie-lang');if(['en','zh','both'].includes(l))lang(l)}catch{}
+
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({w:list(trie),i:$('#word').value,a:$('#ac').value}));
+const boot=d=>{if(Array.isArray(d?.w)){trie=make(d.w);$('#word').value=d.i??'';$('#ac').value=d.a??''}info();ac();pick(ADDR[0],false);
+ const w=list(trie).includes('care')?'care':list(trie)[0]||'a',F=run('search',trie,w).F;player.load(F,CODE.search,Math.min(3,F.length-1),false)};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+window.__t={run,make,list,put,blank,lpm,dict,VOC};
+}
+</script>
+</body>
+</html>
